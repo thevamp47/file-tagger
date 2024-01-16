@@ -1,40 +1,16 @@
+use crate::tag_manager::TagManager;
 use std::path::PathBuf;
-use crate::metadata::{TagMetadata, FileTagger};
-use std::error::Error;
 
-pub fn add_tag(file_path: PathBuf, tags: Vec<String>) -> Result<(), Box<dyn Error>> {
-    let mut file_tagger = FileTagger::new(file_path)?;
-    file_tagger.add_tags(&tags)?;
-    Ok(())
-}
-
-pub fn remove_tag(file_path: PathBuf, tags: Vec<String>) -> Result<(), Box<dyn Error>> {
-    let mut file_tagger = FileTagger::new(file_path)?;
-    file_tagger.remove_tags(&tags)?;
-    Ok(())
-}
-
-pub fn search_files_by_tag(tag: String, search_path: PathBuf) -> Result<Vec<PathBuf>, Box<dyn Error>> {
-    let mut results = Vec::new();
-    
-    if search_path.is_dir() {
-        for entry in std::fs::read_dir(search_path)? {
-            let entry = entry?;
-            let path = entry.path();
-            
-            if path.is_file() {
-                let file_tagger = FileTagger::new(path.clone())?;
-                if file_tagger.has_tag(&tag)? {
-                    results.push(path);
-                }
-            }
-        }
-    } else if search_path.is_file() {
-        let file_tagger = FileTagger::new(search_path.clone())?;
-        if file_tagger.has_tag(&tag)? {
-            results.push(search_path);
-        }
+pub fn search_files(tags: Vec<String>, path: PathBuf) -> Result<Vec<PathBuf>, String> {
+    if tags.is_empty() {
+        return Err("No tags provided for search".to_string());
     }
-    
-    Ok(results)
+
+    let manager = TagManager::new(path);
+    manager.search_by_tags(&tags)
+}
+
+pub fn add_tag(file_path: PathBuf, tag: String) -> Result<(), String> {
+    let manager = TagManager::new(file_path.parent().unwrap().to_path_buf());
+    manager.add_tag_to_file(&file_path, tag)
 }
