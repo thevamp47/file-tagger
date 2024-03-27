@@ -1,16 +1,24 @@
 use crate::tag_manager::TagManager;
 use std::path::PathBuf;
 
-pub fn search_files(tags: Vec<String>, path: PathBuf) -> Result<Vec<PathBuf>, String> {
-    if tags.is_empty() {
-        return Err("No tags provided for search".to_string());
-    }
-
-    let manager = TagManager::new(path);
-    manager.search_by_tags(&tags)
+pub fn add_tag(file_path: PathBuf, tag: String) -> Result<(), String> {
+    let mut manager = TagManager::new();
+    manager.add_tag(&file_path, &tag)?;
+    Ok(())
 }
 
-pub fn add_tag(file_path: PathBuf, tag: String) -> Result<(), String> {
-    let manager = TagManager::new(file_path.parent().unwrap().to_path_buf());
-    manager.add_tag_to_file(&file_path, tag)
+pub fn remove_tag(file_path: PathBuf, tag: String) -> Result<(), String> {
+    let mut manager = TagManager::new();
+    manager.remove_tag(&file_path, &tag)?;
+    Ok(())
+}
+
+pub fn search_by_tag(tag: String) -> Result<Vec<PathBuf>, String> {
+    let manager = TagManager::new();
+    manager.search_files_by_tag(&tag)
+}
+
+pub fn list_tags(file_path: PathBuf) -> Result<Vec<String>, String> {
+    let manager = TagManager::new();
+    manager.get_tags(&file_path)
 }
