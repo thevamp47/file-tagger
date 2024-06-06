@@ -1,105 +1,67 @@
-use std::path::{Path, PathBuf};
+use serde::{Serialize, Deserialize};
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Write};
-use serde::{Serialize, Deserialize};
-use std::error::Error;
-use std::collections::HashSet;
+use std::path::Path;
+use crate::tag_manager::TagManager;
 
 #[derive(Serialize, Deserialize, Debug)]
-pub struct TagMetadata {
-    pub tags: HashSet<String>,
+pub struct Metadata {
+    pub file_path: String,
+    pub tags: Vec<String>,
 }
 
-impl TagMetadata {
-    pub fn new() -> Self {
-        TagMetadata {
-            tags: HashSet::new(),
-        }
+impl Metadata {
+    pub fn new(file_path: String, tags: Vec<String>) -> Self {
+        Metadata { file_path, tags }
     }
-    
-    pub fn add_tag(&mut self, tag: &str) {
-        self.tags.insert(tag.to_string());
-    }
-    
-    pub fn remove_tag(&mut self, tag: &str) {
-        self.tags.remove(tag);
-    }
-    
-    pub fn has_tag(&self, tag: &str) -> bool {
-        self.tags.contains(tag)
-    }
-}
 
-pub struct FileTagger {
-    file_path: PathBuf,
-    metadata: TagMetadata,
-}
-
-impl FileTagger {
-    pub fn new(file_path: PathBuf) -> Result<Self, Box<dyn Error>> {
-        let metadata = if file_path.exists() {
-            Self::load_metadata(&file_path)?
-        } else {
-            TagMetadata::new()
-        };
-        
-        Ok(FileTagger {
-            file_path,
-            metadata,
-        })
-    }
-    
-    fn metadata_path(&self) -> PathBuf {
-        let mut path = self.file_path.clone();
-        path.set_extension("tags.json");
-        path
-    }
-    
-    fn load_metadata(file_path: &Path) -> Result<TagMetadata, Box<dyn Error>> {
-        let metadata_path = {
-            let mut path = file_path.to_path_buf();
-            path.set_extension("tags.json");
-            path
-        };
-        
-        if metadata_path.exists() {
-            let mut file = File::open(metadata_path)?;
-            let mut contents = String::new();
-            file.read_to_string(&mut contents)?;
-            let metadata: TagMetadata = serde_json::from_str(&contents)?;
-            Ok(metadata)
-        } else {
-            Ok(TagMetadata::new())
-        }
-    }
-    
-    pub fn save_metadata(&self) -> Result<(), Box<dyn Error>> {
-        let metadata_path = self.metadata_path();
-        let json = serde_json::to_string_pretty(&self.metadata)?;
+    pub fn export_to_json(&self, output_path: &Path) -> Result<(), Box<dyn std::error::Error>> {
+        let json = serde_json::to_string_pretty(self)?;
         let mut file = OpenOptions::new()
             .write(true)
             .create(true)
             .truncate(true)
-            .open(metadata_path)?;
+            .open(output_path)?;
         file.write_all(json.as_bytes())?;
         Ok(())
     }
+
+    pub fn import_from_json(input_path: &Path) -> Result<Self, Box<dyn std::error::Error>> {
+        let mut file = File::open(input_path)?;
+        let mut contents = String::new();
+        file.read_to_string(&mut contents)?;
+        let metadata: Metadata = serde_json::from_str(&contents)?;
+        Ok(metadata)
+    }
+}
+
+pub fn export_all_metadata(tag_manager: &TagManager, output_dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    std::fs::create_dir_all(output_dir)?;
     
-    pub fn add_tags(&mut self, tags: &[String]) -> Result<(), Box<dyn Error>> {
-        for tag in tags {
-            self.metadata.add_tag(tag);
+    for (file_path, tags) in tag_manager.get_all_tags() {
+        let metadata = Metadata::new(file_path.clone(), tags.clone());
+        let file_name = Path::new(&file_path)
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned() + ".json";
+        let output_path = output_dir.join(file_name);
+        metadata.export_to_json(&output_path)?;
+    }
+    
+    Ok(())
+}
+
+pub fn import_all_metadata(tag_manager: &mut TagManager, input_dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    for entry in std::fs::read_dir(input_dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        
+        if path.extension().and_then(|s| s.to_str()) == Some("json") {
+            let metadata = Metadata::import_from_json(&path)?;
+            tag_manager.add_tags(&metadata.file_path, &metadata.tags)?;
         }
-        self.save_metadata()
     }
     
-    pub fn remove_tags(&mut self, tags: &[String]) -> Result<(), Box<dyn Error>> {
-        for tag in tags {
-            self.metadata.remove_tag(tag);
-        }
-        self.save_metadata()
-    }
-    
-    pub fn has_tag(&self, tag: &str) -> Result<bool, Box<dyn Error>> {
-        Ok(self.metadata.has_tag(tag))
-    }
+    Ok(())
 }
