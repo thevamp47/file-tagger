@@ -1,13 +1,24 @@
-use std::path::PathBuf;
 use crate::tag_manager::TagManager;
-use crate::metadata::{export_all_metadata, import_all_metadata};
+use std::path::PathBuf;
 
-pub fn handle_export_command(tag_manager: &TagManager, output_dir: PathBuf) -> Result<(), String> {
-    export_all_metadata(tag_manager, &output_dir)
-        .map_err(|e| format!("Failed to export metadata: {}", e))
+pub fn add_tag(file_path: PathBuf, tag: String) -> Result<(), String> {
+    let mut manager = TagManager::new();
+    manager.add_tag(&file_path, &tag)?;
+    Ok(())
 }
 
-pub fn handle_import_command(tag_manager: &mut TagManager, input_dir: PathBuf) -> Result<(), String> {
-    import_all_metadata(tag_manager, &input_dir)
-        .map_err(|e| format!("Failed to import metadata: {}", e))
+pub fn remove_tag(file_path: PathBuf, tag: String) -> Result<(), String> {
+    let mut manager = TagManager::new();
+    manager.remove_tag(&file_path, &tag)?;
+    Ok(())
+}
+
+pub fn search_by_tag(tag: String) -> Result<Vec<PathBuf>, String> {
+    let manager = TagManager::new();
+    manager.search_files_by_tag(&tag)
+}
+
+pub fn list_tags(file_path: PathBuf) -> Result<Vec<String>, String> {
+    let manager = TagManager::new();
+    manager.get_tags(&file_path)
 }
