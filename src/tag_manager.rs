@@ -1,87 +1,73 @@
-use std::path::{Path, PathBuf};
-use std::collections::HashMap;
+use std::path::Path;
 use std::fs;
-use serde::{Serialize, Deserialize};
+use std::io;
+use serde_json;
 
-#[derive(Debug, Serialize, Deserialize)]
-pub struct TagData {
-    pub files: HashMap<String, Vec<String>>,
-}
+use crate::metadata::FileMetadata;
 
-pub struct TagManager {
-    tag_data: TagData,
-    data_path: PathBuf,
-}
+pub struct TagManager;
 
 impl TagManager {
-    pub fn new() -> Self {
-        let data_path = dirs::data_dir().expect("Unable to find data directory")
-            .join("file-tagger")
-            .join("tags.json");
+    pub fn add_tag(file_path: &Path, tag: &str) -> Result<(), TagError> {
+        let mut metadata = FileMetadata::load(file_path)?;
         
-        if !data_path.exists() {
-            fs::create_dir_all(data_path.parent().unwrap()).expect("Failed to create data directory");
-            let initial_data = TagData { files: HashMap::new() };
-            let serialized = serde_json::to_string(&initial_data).unwrap();
-            fs::write(&data_path, serialized).expect("Failed to write initial tag data");
+        if metadata.tags.contains(&tag.to_string()) {
+            return Err(TagError::TagAlreadyExists(tag.to_string()));
         }
         
-        let content = fs::read_to_string(&data_path).expect("Failed to read tag data");
-        let tag_data: TagData = serde_json::from_str(&content).expect("Failed to parse tag data");
+        metadata.tags.push(tag.to_string());
+        metadata.save(file_path)?;
         
-        TagManager { tag_data, data_path }
-    }
-    
-    pub fn add_tag(&mut self, file_path: &Path, tag: &str) -> Result<(), String> {
-        let file_key = file_path.to_string_lossy().to_string();
-        
-        let entry = self.tag_data.files.entry(file_key).or_insert_with(Vec::new);
-        if !entry.contains(&tag.to_string()) {
-            entry.push(tag.to_string());
-            self.save()?;
-        }
         Ok(())
     }
     
-    pub fn remove_tag(&mut self, file_path: &Path, tag: &str) -> Result<(), String> {
-        let file_key = file_path.to_string_lossy().to_string();
+    pub fn remove_tag(file_path: &Path, tag: &str) -> Result<(), TagError> {
+        let mut metadata = FileMetadata::load(file_path)?;
         
-        if let Some(tags) = self.tag_data.files.get_mut(&file_key) {
-            if let Some(pos) = tags.iter().position(|x| x == tag) {
-                tags.remove(pos);
-                if tags.is_empty() {
-                    self.tag_data.files.remove(&file_key);
-                }
-                self.save()?;
-            }
+        if let Some(pos) = metadata.tags.iter().position(|x| x == tag) {
+            metadata.tags.remove(pos);
+            metadata.save(file_path)?;
+            Ok(())
+        } else {
+            Err(TagError::TagNotFound(tag.to_string()))
         }
-        Ok(())
     }
     
-    pub fn get_tags(&self, file_path: &Path) -> Result<Vec<String>, String> {
-        let file_key = file_path.to_string_lossy().to_string();
-        Ok(self.tag_data.files.get(&file_key).cloned().unwrap_or_default())
+    pub fn list_tags(file_path: &Path) -> Result<Vec<String>, TagError> {
+        let metadata = FileMetadata::load(file_path)?;
+        Ok(metadata.tags)
     }
-    
-    pub fn search_files_by_tag(&self, tag: &str) -> Result<Vec<PathBuf>, String> {
-        let mut results = Vec::new();
-        
-        for (file_path, tags) in &self.tag_data.files {
-            if tags.contains(&tag.to_string()) {
-                results.push(PathBuf::from(file_path));
-            }
+}
+
+#[derive(Debug)]
+pub enum TagError {
+    Io(io::Error),
+    Json(serde_json::Error),
+    TagAlreadyExists(String),
+    TagNotFound(String),
+    MetadataNotFound,
+}
+
+impl From<io::Error> for TagError {
+    fn from(err: io::Error) -> Self {
+        TagError::Io(err)
+    }
+}
+
+impl From<serde_json::Error> for TagError {
+    fn from(err: serde_json::Error) -> Self {
+        TagError::Json(err)
+    }
+}
+
+impl std::fmt::Display for TagError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            TagError::Io(err) => write!(f, "IO error: {}", err),
+            TagError::Json(err) => write!(f, "JSON error: {}", err),
+            TagError::TagAlreadyExists(tag) => write!(f, "Tag '{}' already exists", tag),
+            TagError::TagNotFound(tag) => write!(f, "Tag '{}' not found", tag),
+            TagError::MetadataNotFound => write!(f, "No metadata found for file"),
         }
-        
-        Ok(results)
-    }
-    
-    fn save(&self) -> Result<(), String> {
-        let serialized = serde_json::to_string(&self.tag_data)
-            .map_err(|e| format!("Failed to serialize tag data: {}", e))?;
-        
-        fs::write(&self.data_path, serialized)
-            .map_err(|e| format!("Failed to write tag data: {}", e))?;
-        
-        Ok(())
     }
 }

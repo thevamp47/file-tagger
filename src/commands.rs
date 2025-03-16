@@ -1,40 +1,48 @@
-use crate::tag_manager::TagManager;
-use crate::metadata::FileMetadata;
 use std::path::PathBuf;
-use std::error::Error;
+use clap::{Arg, App, SubCommand};
 
-pub fn add_tag(file_path: PathBuf, tag: String) -> Result<(), Box<dyn Error>> {
-    let mut metadata = FileMetadata::load_or_create(&file_path)?;
-    metadata.add_tag(tag);
-    metadata.save()?;
+use crate::tag_manager::{TagManager, TagError};
+
+pub fn build_cli() -> App<'static, 'static> {
+    App::new("file-tagger")
+        .version("0.1.0")
+        .about("A CLI tool to tag and categorize files")
+        .subcommand(SubCommand::with_name("add")
+            .about("Add a tag to a file")
+            .arg(Arg::with_name("FILE").required(true))
+            .arg(Arg::with_name("TAG").required(true)))
+        .subcommand(SubCommand::with_name("remove")
+            .about("Remove a tag from a file")
+            .arg(Arg::with_name("FILE").required(true))
+            .arg(Arg::with_name("TAG").required(true)))
+        .subcommand(SubCommand::with_name("list")
+            .about("List all tags for a file")
+            .arg(Arg::with_name("FILE").required(true)))
+}
+
+pub fn handle_add(file_path: PathBuf, tag: String) -> Result<(), TagError> {
+    TagManager::add_tag(&file_path, &tag)?;
+    println!("Successfully added tag '{}' to file: {}", tag, file_path.display());
     Ok(())
 }
 
-pub fn remove_tag(file_path: PathBuf, tag: String) -> Result<(), Box<dyn Error>> {
-    let mut metadata = FileMetadata::load_or_create(&file_path)?;
-    metadata.remove_tag(&tag);
-    metadata.save()?;
+pub fn handle_remove(file_path: PathBuf, tag: String) -> Result<(), TagError> {
+    TagManager::remove_tag(&file_path, &tag)?;
+    println!("Successfully removed tag '{}' from file: {}", tag, file_path.display());
     Ok(())
 }
 
-pub fn search_files_by_tag(tag: String, base_path: PathBuf) -> Result<Vec<PathBuf>, Box<dyn Error>> {
-    if tag.is_empty() {
-        return Ok(Vec::new());
+pub fn handle_list(file_path: PathBuf) -> Result<(), TagError> {
+    let tags = TagManager::list_tags(&file_path)?;
+    
+    if tags.is_empty() {
+        println!("No tags found for file: {}", file_path.display());
+    } else {
+        println!("Tags for file {}:", file_path.display());
+        for tag in tags {
+            println!("- {}", tag);
+        }
     }
     
-    let tag_manager = TagManager::new(base_path);
-    tag_manager.search_files_by_tag(&tag)
-}
-
-pub fn export_metadata(file_path: PathBuf, output_path: PathBuf) -> Result<(), Box<dyn Error>> {
-    let metadata = FileMetadata::load_or_create(&file_path)?;
-    metadata.export(&output_path)?;
-    Ok(())
-}
-
-pub fn import_metadata(file_path: PathBuf, input_path: PathBuf) -> Result<(), Box<dyn Error>> {
-    let mut metadata = FileMetadata::load_or_create(&file_path)?;
-    metadata.import(&input_path)?;
-    metadata.save()?;
     Ok(())
 }
