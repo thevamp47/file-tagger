@@ -1,48 +1,35 @@
+use crate::tag_manager::TagManager;
 use std::path::PathBuf;
-use clap::{Arg, App, SubCommand};
 
-use crate::tag_manager::{TagManager, TagError};
-
-pub fn build_cli() -> App<'static, 'static> {
-    App::new("file-tagger")
-        .version("0.1.0")
-        .about("A CLI tool to tag and categorize files")
-        .subcommand(SubCommand::with_name("add")
-            .about("Add a tag to a file")
-            .arg(Arg::with_name("FILE").required(true))
-            .arg(Arg::with_name("TAG").required(true)))
-        .subcommand(SubCommand::with_name("remove")
-            .about("Remove a tag from a file")
-            .arg(Arg::with_name("FILE").required(true))
-            .arg(Arg::with_name("TAG").required(true)))
-        .subcommand(SubCommand::with_name("list")
-            .about("List all tags for a file")
-            .arg(Arg::with_name("FILE").required(true)))
-}
-
-pub fn handle_add(file_path: PathBuf, tag: String) -> Result<(), TagError> {
-    TagManager::add_tag(&file_path, &tag)?;
-    println!("Successfully added tag '{}' to file: {}", tag, file_path.display());
+pub fn add_tag(file_path: PathBuf, tag: String) -> Result<(), String> {
+    let mut manager = TagManager::new(file_path);
+    manager.add_tag(&tag)?;
     Ok(())
 }
 
-pub fn handle_remove(file_path: PathBuf, tag: String) -> Result<(), TagError> {
-    TagManager::remove_tag(&file_path, &tag)?;
-    println!("Successfully removed tag '{}' from file: {}", tag, file_path.display());
+pub fn remove_tag(file_path: PathBuf, tag: String) -> Result<(), String> {
+    let mut manager = TagManager::new(file_path);
+    manager.remove_tag(&tag)?;
     Ok(())
 }
 
-pub fn handle_list(file_path: PathBuf) -> Result<(), TagError> {
-    let tags = TagManager::list_tags(&file_path)?;
-    
-    if tags.is_empty() {
-        println!("No tags found for file: {}", file_path.display());
-    } else {
-        println!("Tags for file {}:", file_path.display());
-        for tag in tags {
-            println!("- {}", tag);
-        }
+pub fn search_files_by_tag(tag: String, search_path: PathBuf) -> Result<Vec<PathBuf>, String> {
+    if tag.trim().is_empty() {
+        return Err("Tag cannot be empty".to_string());
     }
     
+    let manager = TagManager::new(search_path);
+    manager.search_files_by_tag(&tag)
+}
+
+pub fn export_metadata(file_path: PathBuf, export_path: PathBuf) -> Result<(), String> {
+    let manager = TagManager::new(file_path);
+    manager.export_metadata(export_path)?;
+    Ok(())
+}
+
+pub fn import_metadata(file_path: PathBuf, import_path: PathBuf) -> Result<(), String> {
+    let mut manager = TagManager::new(file_path);
+    manager.import_metadata(import_path)?;
     Ok(())
 }
