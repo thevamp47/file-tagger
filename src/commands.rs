@@ -1,27 +1,40 @@
+use crate::tag_manager::TagManager;
+use crate::metadata::FileMetadata;
 use std::path::PathBuf;
-use crate::tag_manager::{TagManager, TagError};
+use std::error::Error;
 
-pub fn handle_add_tag(file_path: PathBuf, tag: String) -> Result<(), TagError> {
-    TagManager::add_tag(&file_path, &tag)?;
+pub fn add_tag(file_path: PathBuf, tag: String) -> Result<(), Box<dyn Error>> {
+    let mut metadata = FileMetadata::load_or_create(&file_path)?;
+    metadata.add_tag(tag);
+    metadata.save()?;
     Ok(())
 }
 
-pub fn handle_remove_tag(file_path: PathBuf, tag: String) -> Result<(), TagError> {
-    TagManager::remove_tag(&file_path, &tag)?;
+pub fn remove_tag(file_path: PathBuf, tag: String) -> Result<(), Box<dyn Error>> {
+    let mut metadata = FileMetadata::load_or_create(&file_path)?;
+    metadata.remove_tag(&tag);
+    metadata.save()?;
     Ok(())
 }
 
-pub fn handle_list_tags(file_path: PathBuf) -> Result<Vec<String>, TagError> {
-    let tags = TagManager::list_tags(&file_path)?;
-    
-    if tags.is_empty() {
-        println!("No tags found for file: {:?}", file_path);
-    } else {
-        println!("Tags for file {:?}:", file_path);
-        for tag in &tags {
-            println!("- {}", tag);
-        }
+pub fn search_files_by_tag(tag: String, base_path: PathBuf) -> Result<Vec<PathBuf>, Box<dyn Error>> {
+    if tag.is_empty() {
+        return Ok(Vec::new());
     }
     
-    Ok(tags)
+    let tag_manager = TagManager::new(base_path);
+    tag_manager.search_files_by_tag(&tag)
+}
+
+pub fn export_metadata(file_path: PathBuf, output_path: PathBuf) -> Result<(), Box<dyn Error>> {
+    let metadata = FileMetadata::load_or_create(&file_path)?;
+    metadata.export(&output_path)?;
+    Ok(())
+}
+
+pub fn import_metadata(file_path: PathBuf, input_path: PathBuf) -> Result<(), Box<dyn Error>> {
+    let mut metadata = FileMetadata::load_or_create(&file_path)?;
+    metadata.import(&input_path)?;
+    metadata.save()?;
+    Ok(())
 }
