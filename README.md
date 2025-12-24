@@ -1,68 +1,55 @@
-# file-tagger
+# File Tagger
 
-A CLI tool to tag and categorize files using custom metadata stored in file extended attributes. Helps users organize files by adding searchable tags and metadata directly to file attributes.
+A CLI tool to tag and categorize files using custom metadata.
+
+## Features
+- Add/remove tags to files
+- Search files by tags
+- Export/import tag metadata
 
 ## Installation
 
-1. Ensure you have Rust installed (1.60+ recommended):
-   ```sh
-   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-   ```
+### From Crates.io
+```sh
+cargo install file-tagger
+```
 
-2. Clone this repository and build:
-   ```sh
-   git clone https://github.com/yourusername/file-tagger.git
-   cd file-tagger
-   cargo build --release
-   ```
+### From Source
+```sh
+git clone https://github.com/yourusername/file-tagger.git
+cd file-tagger
+cargo build --release
+```
 
-3. (Optional) Install globally:
-   ```sh
-   cargo install --path .
-   ```
+The binary will be available at `target/release/file-tagger`.
 
 ## Usage
 
-### Add tags to a file
+### Add Tags to a File
 ```sh
-file-tagger add --file mydocument.pdf --tags "important,work,2023"
+file-tagger add --file path/to/file --tags tag1,tag2,tag3
 ```
 
-### Remove tags from a file
+### Remove Tags from a File
 ```sh
-file-tagger remove --file mydocument.pdf --tags "work,2023"
+file-tagger remove --file path/to/file --tags tag1,tag2
 ```
 
-### Search files by tags
+### Search Files by Tags
 ```sh
-file-tagger search --tags "important" --dir ~/Documents
+file-tagger search --tags tag1,tag2
 ```
 
-### List all tags on a file
+### Export Tag Metadata
 ```sh
-file-tagger list --file mydocument.pdf
+file-tagger export --output path/to/export.json
 ```
 
-### Export tag metadata
+### Import Tag Metadata
 ```sh
-file-tagger export --file metadata.json
+file-tagger import --input path/to/import.json
 ```
-
-### Import tag metadata
-```sh
-file-tagger import --file metadata.json
-```
-
-## Features
-- Add/remove tags to files using extended attributes
-- Search files by tags within directories
-- Export/import tag metadata for backup or transfer
-- Cross-platform support (Linux/macOS initially)
-
-## Platform Notes
-- Linux: Uses xattr for extended attributes
-- macOS: Uses xattr (native support)
-- Windows: Limited support (may require WSL)
 
 ## License
+
 MIT
